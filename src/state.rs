@@ -110,10 +110,6 @@ pub struct AppState {
     pub tools_log: String,
     pub tools_error: Option<String>,
     pub update: UpdateState,
-    pub update_token: Option<String>,
-    pub update_token_input: TextEdit,
-    pub update_note: Option<String>,
-    pub show_setup: bool,
     /// UI language: true = Thai, false = English.
     pub lang_th: bool,
     /// Measured width of the Overview card grid, used to give every card the same width.
@@ -123,10 +119,7 @@ pub struct AppState {
     pub nav_last: Option<NavEntry>,
     pub nav_tab_id: usize,
     pub nav_going_back: bool,
-    pub tools_checked: bool,
     pub tools_percent: f32,
-    /// "ตกลง" was pressed on the setup screen: install what is missing, then go to sign-in.
-    pub setup_pending: bool,
 
     // Navigation & Environment
     pub open_tabs: Vec<WorkspaceTab>,
@@ -234,8 +227,6 @@ impl AppState {
         let env = active_tab.env;
         let namespace = active_tab.namespace.clone();
         let snapshot = demo_snapshot(env, &namespace, "gke-cluster", None);
-        let show_setup = !crate::update::setup_done();
-        let update_token = crate::update::load_token();
 
         Self {
             accounts: auth::default_accounts(),
@@ -260,19 +251,12 @@ impl AppState {
             tools_log: String::new(),
             tools_error: None,
             update: UpdateState::Idle,
-            // The key was already entered in the installer: skip the form and install right away.
-            setup_pending: show_setup && update_token.is_some(),
-            update_token,
-            update_token_input: TextEdit::new(""),
-            update_note: None,
-            show_setup,
             lang_th: load_lang_thai(),
             cards_grid_w: 0.0,
             nav_history: Vec::new(),
             nav_last: None,
             nav_tab_id: 0,
             nav_going_back: false,
-            tools_checked: false,
             tools_percent: 0.0,
             open_tabs,
             active_tab_id,
@@ -392,7 +376,7 @@ impl AppState {
     /// Records page changes for the back button. Called every frame from `poll`; returns true
     /// when the history changed (so the back button can appear or disappear).
     pub fn track_navigation(&mut self) -> bool {
-        if self.session.is_none() || self.picking_project || self.show_setup {
+        if self.session.is_none() || self.picking_project {
             return false;
         }
         let cur = self.nav_entry();
@@ -620,58 +604,11 @@ impl AppState {
     pub fn check_for_update(&mut self) {
         let tx = self.k8s_tx.clone();
         let waker = self.waker.clone();
-        crate::update::spawn_check(self.update_token.clone(), tx, move || {
+        crate::update::spawn_check(tx, move || {
             if let Some(w) = &waker {
                 w();
             }
         });
-    }
-
-    /// The single "ตกลง" button on the setup screen: save the key (if any), then install
-    /// whatever is missing without asking again, then go to sign-in.
-    pub fn setup_confirm(&mut self) {
-        if !self.update_token_input.text.trim().is_empty() {
-            self.save_update_token();
-        }
-        self.tools_error = None;
-        self.setup_pending = true;
-        if self.tools_checked {
-            self.continue_setup();
-        }
-    }
-
-    fn continue_setup(&mut self) {
-        if self.tools_missing.is_empty() {
-            self.setup_pending = false;
-            self.finish_setup();
-        } else {
-            self.install_tools();
-        }
-    }
-
-    /// Closes the first-run setup screen and remembers it was done.
-    pub fn finish_setup(&mut self) {
-        self.show_setup = false;
-        if let Err(e) = crate::update::mark_setup_done() {
-            self.login_error = Some(e);
-        }
-    }
-
-    /// Saves the GitHub token typed on the login screen and re-checks for updates.
-    pub fn save_update_token(&mut self) {
-        let token = self.update_token_input.text.trim().to_string();
-        if token.is_empty() {
-            return;
-        }
-        match crate::update::save_token(&token) {
-            Ok(()) => {
-                self.update_token = Some(token);
-                self.update_token_input = TextEdit::new("");
-                self.update_note = Some(crate::tr!("บันทึก token แล้ว กำลังเช็กอัปเดต...", "Token saved, checking for updates...").to_string());
-                self.check_for_update();
-            }
-            Err(e) => self.update_note = Some(e),
-        }
     }
 
     /// Downloads the newest release, replaces this app and restarts it.
@@ -683,7 +620,7 @@ impl AppState {
         self.update = UpdateState::Installing(version);
         let tx = self.k8s_tx.clone();
         let waker = self.waker.clone();
-        crate::update::spawn_install(self.update_token.clone(), tx, move || {
+        crate::update::spawn_install(tx, move || {
             if let Some(w) = &waker {
                 w();
             }
@@ -1464,24 +1401,11 @@ impl AppState {
                         }
                     }
                 }
-                K8sEvent::UpdateCheck(result) => match result {
-                    Ok(found) => {
-                        if self.update_token.is_some() {
-                            self.update_note = Some(match &found {
-                                Some(v) => crate::tf!("พบเวอร์ชันใหม่ v{v}", "New version v{v} available"),
-                                None => crate::tr!("ใช้เวอร์ชันล่าสุดอยู่แล้ว", "You have the latest version").to_string(),
-                            });
-                        }
-                        if let Some(version) = found {
-                            self.update = UpdateState::Available(version);
-                        }
+                K8sEvent::UpdateCheck(result) => {
+                    if let Ok(Some(version)) = result {
+                        self.update = UpdateState::Available(version);
                     }
-                    Err(e) => {
-                        if self.update_token.is_some() {
-                            self.update_note = Some(e);
-                        }
-                    }
-                },
+                }
                 K8sEvent::UpdateFailed(err) => {
                     let previous = self.update.clone();
                     if let UpdateState::Installing(version) = previous {
@@ -1494,11 +1418,7 @@ impl AppState {
                     self.banner = Some((msg, false));
                 }
                 K8sEvent::ToolsStatus(list) => {
-                    self.tools_checked = true;
                     self.tools_missing = list;
-                    if self.setup_pending && !self.tools_installing {
-                        self.continue_setup();
-                    }
                 }
                 K8sEvent::ToolsProgress { message, percent } => {
                     self.tools_log = message;
@@ -1511,14 +1431,9 @@ impl AppState {
                             self.tools_error = None;
                             self.tools_log.clear();
                             self.tools_missing.clear();
-                            if self.setup_pending {
-                                self.setup_pending = false;
-                                self.finish_setup();
-                            }
                             self.check_tools();
                         }
                         Err(e) => {
-                            self.setup_pending = false;
                             self.tools_error = Some(e);
                         }
                     }
@@ -1746,5 +1661,27 @@ mod tests {
         assert!(!s.diagram_fullscreen);
         assert_eq!(s.pending_window_fullscreen, Some(false));
         assert_eq!(s.page, Page::ServiceDetail);
+    }
+
+    #[test]
+    fn startup_goes_straight_to_login_and_handles_missing_tools() {
+        let mut s = AppState::init();
+        assert!(s.session.is_none());
+        assert!(!s.picking_project);
+        assert_eq!(s.update, UpdateState::Idle);
+        assert!(s.tools_missing.is_empty());
+
+        s.k8s_tx
+            .send(K8sEvent::ToolsStatus(vec!["kubectl".into(), "k9s".into()]))
+            .unwrap();
+        assert!(s.drain_events());
+        assert_eq!(s.tools_missing, vec!["kubectl", "k9s"]);
+        assert!(s.session.is_none());
+
+        s.k8s_tx
+            .send(K8sEvent::UpdateCheck(Ok(Some("0.2.0".into()))))
+            .unwrap();
+        assert!(s.drain_events());
+        assert_eq!(s.update, UpdateState::Available("0.2.0".into()));
     }
 }

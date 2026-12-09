@@ -6,12 +6,10 @@ pub mod pill;
 pub mod project_picker;
 pub mod error_panel;
 pub mod service_detail;
-pub mod setup;
 pub mod services;
 pub mod terminal;
 pub mod theme;
 pub mod tools_panel;
-pub mod update_panel;
 pub mod topology;
 pub mod topology_g6;
 

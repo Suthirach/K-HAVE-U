@@ -49,8 +49,7 @@ pub fn is_newer(latest: &str, current: &str) -> bool {
     a > b
 }
 
-/// Per-user settings file (GitHub token, "first-run setup done"). A fixed absolute path, so the
-/// Windows installer can write the token here before the app ever runs.
+/// Optional per-user settings file (e.g. GitHub token for rate limits).
 fn settings_path() -> PathBuf {
     crate::tools::tools_dir()
         .parent()
@@ -69,21 +68,8 @@ fn read_settings() -> Value {
     }
 }
 
-fn write_settings(v: &Value) -> Result<(), String> {
-    let path = settings_path();
-    if let Some(dir) = path.parent() {
-        let _ = std::fs::create_dir_all(dir);
-    }
-    std::fs::write(&path, v.to_string()).map_err(|e| crate::tf!("บันทึกการตั้งค่าไม่ได้: {e}", "Could not save settings: {e}"))?;
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        let _ = std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600));
-    }
-    Ok(())
-}
-
-/// GitHub token used to read releases of a private repo (env var first, then the settings file).
+/// Optional GitHub token (env var first, then existing settings file) for API rate limits.
+/// Public releases work without any token.
 pub fn load_token() -> Option<String> {
     if let Ok(t) = std::env::var("KLAR_GITHUB_TOKEN") {
         let t = t.trim().to_string();
@@ -95,26 +81,6 @@ pub fn load_token() -> Option<String> {
         .as_str()
         .map(|s| s.trim().to_string())
         .filter(|s| !s.is_empty())
-}
-
-pub fn save_token(token: &str) -> Result<(), String> {
-    let mut v = read_settings();
-    v["github_token"] = Value::String(token.to_string());
-    write_settings(&v)
-}
-
-/// True once the first-run setup screen has been completed (or a token comes from the environment).
-pub fn setup_done() -> bool {
-    std::env::var("KLAR_GITHUB_TOKEN")
-        .map(|t| !t.trim().is_empty())
-        .unwrap_or(false)
-        || read_settings()["setup_done"].as_bool().unwrap_or(false)
-}
-
-pub fn mark_setup_done() -> Result<(), String> {
-    let mut v = read_settings();
-    v["setup_done"] = Value::Bool(true);
-    write_settings(&v)
 }
 
 fn api_headers(token: &str, accept: &str) -> Vec<String> {
@@ -176,10 +142,10 @@ fn latest_version(token: Option<&str>) -> Result<Option<String>, String> {
 }
 
 pub fn spawn_check(
-    token: Option<String>,
     tx: mpsc::Sender<K8sEvent>,
     wake: impl Fn() + Send + 'static,
 ) {
+    let token = load_token();
     std::thread::spawn(move || {
         let result =
             latest_version(token.as_deref()).map(|v| v.filter(|v| is_newer(v, CURRENT_VERSION)));
@@ -190,10 +156,10 @@ pub fn spawn_check(
 
 /// Downloads the newest installer, hands over to it and quits so it can replace this app.
 pub fn spawn_install(
-    token: Option<String>,
     tx: mpsc::Sender<K8sEvent>,
     wake: impl Fn() + Send + 'static,
 ) {
+    let token = load_token();
     std::thread::spawn(move || match install_latest(token.as_deref()) {
         Ok(()) => std::process::exit(0),
         Err(e) => {
@@ -294,5 +260,11 @@ mod tests {
         assert!(is_newer("0.1.1", "0.1"));
         assert!(!is_newer("0.1.0", "0.1.0"));
         assert!(!is_newer("0.1.0", "0.2.0"));
+    }
+
+    #[test]
+    fn public_asset_url_does_not_require_token() {
+        let url = asset_url();
+        assert!(url.starts_with("https://github.com/Suthirach/K-HAVE-U/releases/latest/download/"));
     }
 }

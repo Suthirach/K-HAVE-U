@@ -57,9 +57,6 @@ fn poll(s: &mut AppState, t: f64, tx: &mut Tx) -> bool {
 }
 
 fn on_key(s: &mut AppState, ev: &KeyEvent, tx: &mut Tx) -> bool {
-    if s.show_setup {
-        return false;
-    }
     if s.session.is_none() {
         if matches!(ev.key, Key::Enter) {
             s.try_login();
@@ -106,8 +103,7 @@ fn view(s: &AppState, _cx: &mut Cx<AppState>) -> El {
         use std::hash::{Hash, Hasher};
         let mut h = std::collections::hash_map::DefaultHasher::new();
         format!(
-            "{}{}{}{}{:?}{:?}{:?}{}{:?}",
-            s.show_setup,
+            "{}{}{}{:?}{:?}{:?}{}{:?}",
             s.session.is_some(),
             s.picking_project,
             s.selected_project.is_some(),
@@ -124,9 +120,7 @@ fn view(s: &AppState, _cx: &mut Cx<AppState>) -> El {
     ui::theme::set_dark(s.dark);
     i18n::set_thai(s.lang_th);
     let k = ui::theme::warm_dark_kit();
-    let base = if s.show_setup {
-        ui::setup::view(s, k)
-    } else if s.session.is_some() && s.picking_project {
+    let base = if s.session.is_some() && s.picking_project {
         ui::project_picker::view(s, k)
     } else if s.session.is_some() {
         ui::app_shell(s, k)
