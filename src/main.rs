@@ -143,8 +143,8 @@ fn view(s: &AppState, _cx: &mut Cx<AppState>) -> El {
 
 fn scene_overview(s: &mut AppState) {
     s.session = Some(auth::Session {
-        username: "nootrax.x04@gmail.com".into(),
-        display_name: "nootrax.x04@gmail.com".into(),
+        username: "demo@klar.local".into(),
+        display_name: "demo@klar.local".into(),
         role: auth::Role::Admin,
     });
     s.page = Page::Overview;
