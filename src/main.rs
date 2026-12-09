@@ -9,7 +9,9 @@ mod tools;
 mod ui;
 mod update;
 
-use rune::{AppSpec, Cx, El, Key, KeyEvent, Tx, WindowOptions, WindowSpec};
+use rune::{AppSpec, Cx, El, Key, KeyEvent, Titlebar, Tx, WindowSpec};
+#[cfg(not(target_os = "macos"))]
+use rune::WindowOptions;
 use rune::runtime::Waker;
 use state::{AppState, Page, ServiceTab, Tab};
 
@@ -224,11 +226,15 @@ fn main() {
     };
 
     rune::run_windows(|_| {
-        let win = WindowSpec::new("main", app)
-            .options(WindowOptions {
-                borderless: true,
-                ..Default::default()
-            })
+        let win = WindowSpec::new("main", app);
+        #[cfg(target_os = "macos")]
+        let win = win.titlebar(Titlebar::new(46.0));
+        #[cfg(not(target_os = "macos"))]
+        let win = win.options(WindowOptions {
+            borderless: true,
+            ..Default::default()
+        });
+        let win = win
             .on_window(|handle| {
                 ui::topology_g6::attach_window(handle.clone());
             })

@@ -79,11 +79,21 @@ pub fn custom_titlebar(s: &AppState, k: &Kit) -> El {
         }
     };
 
+    #[cfg(target_os = "macos")]
+    let left_pad = if crate::ui::topology_g6::is_window_fullscreen() == Some(true) {
+        14.0
+    } else {
+        78.0
+    };
+    #[cfg(not(target_os = "macos"))]
+    let left_pad = 14.0;
+
     let mut bar = row()
         .key("custom-titlebar")
         .w_full()
         .h(46.0)
-        .px(14.0)
+        .pl(left_pad)
+        .pr(14.0)
         .gap(10.0)
         .center_y()
         .fill(theme::bg_chrome())
@@ -174,33 +184,37 @@ pub fn custom_titlebar(s: &AppState, k: &Kit) -> El {
         |s: &mut AppState, _tx: &mut Tx| s.toggle_theme(),
     ));
 
-    bar.child(
-        row()
-            .key("win-controls")
-            .gap(6.0)
-            .center_y()
-            .child(pill_icon_only_tx(
-                &icons::MINUS,
-                "Minimize",
-                PillVariant::Glass,
-                PillSize::Sm,
-                |_: &mut AppState, tx: &mut Tx| tx.minimize(),
-            ))
-            .child(pill_icon_only_tx(
-                &icons::MAXIMIZE,
-                "Maximize",
-                PillVariant::Glass,
-                PillSize::Sm,
-                |_: &mut AppState, tx: &mut Tx| tx.toggle_maximized(),
-            ))
-            .child(pill_icon_only_tx(
-                &icons::CLOSE,
-                "Close",
-                PillVariant::Danger,
-                PillSize::Sm,
-                |_: &mut AppState, tx: &mut Tx| tx.close_window(),
-            )),
-    )
+    #[cfg(not(target_os = "macos"))]
+    {
+        bar = bar.child(
+            row()
+                .key("win-controls")
+                .gap(6.0)
+                .center_y()
+                .child(pill_icon_only_tx(
+                    &icons::MINUS,
+                    "Minimize",
+                    PillVariant::Glass,
+                    PillSize::Sm,
+                    |_: &mut AppState, tx: &mut Tx| tx.minimize(),
+                ))
+                .child(pill_icon_only_tx(
+                    &icons::MAXIMIZE,
+                    "Maximize",
+                    PillVariant::Glass,
+                    PillSize::Sm,
+                    |_: &mut AppState, tx: &mut Tx| tx.toggle_maximized(),
+                ))
+                .child(pill_icon_only_tx(
+                    &icons::CLOSE,
+                    "Close",
+                    PillVariant::Danger,
+                    PillSize::Sm,
+                    |_: &mut AppState, tx: &mut Tx| tx.close_window(),
+                )),
+        );
+    }
+    bar
 }
 
 pub fn app_shell(s: &AppState, k: &Kit) -> El {
