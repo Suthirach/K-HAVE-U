@@ -76,13 +76,14 @@ pub fn pill_icon_btn<S: 'static>(
     build_pill(Some(ic), label.into(), variant, size).on_press(on_click)
 }
 
-pub fn pill_btn_tx<S: 'static>(
+pub fn pill_icon_btn_tx<S: 'static>(
+    ic: &'static Icon,
     label: impl Into<String>,
     variant: PillVariant,
     size: PillSize,
     on_click: impl Fn(&mut S, &mut Tx) + 'static,
 ) -> El {
-    build_pill(None, label.into(), variant, size).on_press_tx(on_click)
+    build_pill(Some(ic), label.into(), variant, size).on_press_tx(on_click)
 }
 
 pub fn pill_icon_only<S: 'static>(

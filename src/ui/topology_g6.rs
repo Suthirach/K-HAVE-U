@@ -960,6 +960,17 @@ pub fn destroy_webview() {
     G6_HOST.with(|host| host.borrow_mut().destroy());
 }
 
+/// Returns whether the attached Rune window is currently in native OS fullscreen.
+pub fn is_window_fullscreen() -> Option<bool> {
+    G6_HOST.with(|host| {
+        host.borrow()
+            .window
+            .as_ref()
+            .and_then(|win| win.placement())
+            .map(|p| p.full_screen)
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

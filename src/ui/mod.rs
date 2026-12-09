@@ -573,11 +573,16 @@ fn bottom_dock(s: &AppState, k: &Kit) -> El {
         .child(pill_icon_btn(
             &icons::TERMINAL,
             "K9s CLI",
-            PillVariant::Glass,
+            if s.page == Page::Namespace && s.tab == Tab::K9sCli {
+                PillVariant::Primary
+            } else {
+                PillVariant::Glass
+            },
             PillSize::Sm,
             |s: &mut AppState| {
                 s.page = Page::Namespace;
                 s.tab = Tab::K9sCli;
+                s.sync_active_tab();
                 if !s.k9s_pty.is_running() {
                     s.start_k9s();
                 }

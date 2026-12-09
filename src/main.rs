@@ -23,6 +23,9 @@ fn poll(s: &mut AppState, t: f64, tx: &mut Tx) -> bool {
     let selected_before = s.selected_service.clone();
     let mut changed = s.drain_events();
     changed |= s.track_navigation();
+    if s.sync_window_fullscreen(tx, ui::topology_g6::is_window_fullscreen()) {
+        changed = true;
+    }
     if s.tick_hold() {
         tx.wake_after(std::time::Duration::from_millis(16));
         changed = true;
@@ -53,7 +56,7 @@ fn poll(s: &mut AppState, t: f64, tx: &mut Tx) -> bool {
     changed
 }
 
-fn on_key(s: &mut AppState, ev: &KeyEvent, _tx: &mut Tx) -> bool {
+fn on_key(s: &mut AppState, ev: &KeyEvent, tx: &mut Tx) -> bool {
     if s.show_setup {
         return false;
     }
@@ -70,7 +73,8 @@ fn on_key(s: &mut AppState, ev: &KeyEvent, _tx: &mut Tx) -> bool {
         return true;
     }
     if s.diagram_fullscreen && matches!(ev.key, Key::Escape) {
-        s.diagram_fullscreen = false;
+        s.exit_fullscreen();
+        s.sync_window_fullscreen(tx, ui::topology_g6::is_window_fullscreen());
         return true;
     }
 

@@ -157,7 +157,7 @@ pub fn prod_dot() -> Color { pick("#fb923c", "#ea580c") }
 pub fn warm_accent() -> Color { pick("#e5c59c", "#8a5a2b") }
 
 // ============================================================================
-// Typography helpers (Inter variable + tight heading tracking -0.02em)
+// Typography helpers (Plus Jakarta Sans variable + tight heading tracking -0.02em)
 // ============================================================================
 
 pub fn heading_xl() -> TextStyle {
@@ -194,7 +194,7 @@ pub fn badge_xs() -> TextStyle {
 
 /// Returns a cached Warm Dark Glass Minimal [`Kit`] built on top of `rune_theme_opencode`
 /// so all `rune_kit` components (`TextInput`, `Badge`, `Divider`, etc.) inherit the
-/// obsidian palette, generous radii, and Inter variable typography cleanly.
+/// obsidian palette, generous radii, and Plus Jakarta Sans variable typography cleanly.
 pub fn warm_dark_kit() -> &'static Kit {
     // One cached kit per (sRGB blending, dark mode). The palette functions read the current mode,
     // so each kit is built while that mode is active.
