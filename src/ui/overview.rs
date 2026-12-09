@@ -131,8 +131,6 @@ pub fn view(s: &AppState, k: &Kit) -> El {
                     total_issues.to_string(),
                     if has_err {
                         theme::err_fg()
-                    } else if total_issues > 0 {
-                        theme::warn_fg()
                     } else {
                         theme::warn_fg()
                     },

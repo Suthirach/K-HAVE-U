@@ -38,13 +38,6 @@ pub fn alert_blink_color(h: Health, pulse_on: bool) -> Color {
     }
 }
 
-pub fn env_color(env: EnvKind) -> Color {
-    match env {
-        EnvKind::Stg => theme::stg_dot(),
-        EnvKind::Prod => theme::prod_dot(),
-    }
-}
-
 /// Custom K9s Studio monochrome mark rendered cleanly on GPU.
 pub fn app_icon() -> El {
     el().key("app-icon")
@@ -496,11 +489,16 @@ fn bottom_dock(s: &AppState, k: &Kit) -> El {
         .child(pill_icon_btn(
             &icons::TERMINAL,
             "K9s CLI",
-            PillVariant::Glass,
+            if s.page == Page::Namespace && s.tab == Tab::K9sCli {
+                PillVariant::Primary
+            } else {
+                PillVariant::Glass
+            },
             PillSize::Sm,
             |s: &mut AppState| {
                 s.page = Page::Namespace;
                 s.tab = Tab::K9sCli;
+                s.sync_active_tab();
                 if !s.k9s_pty.is_running() {
                     s.start_k9s();
                 }

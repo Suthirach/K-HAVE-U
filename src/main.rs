@@ -14,6 +14,9 @@ fn setup(s: &mut AppState, waker: Waker) {
 
 fn poll(s: &mut AppState, t: f64, tx: &mut Tx) -> bool {
     let mut changed = s.drain_events();
+    if s.sync_window_fullscreen(tx, ui::topology_g6::is_window_fullscreen()) {
+        changed = true;
+    }
     if s.session.is_some() && s.has_any_issue() {
         tx.wake_after(std::time::Duration::from_millis(450));
         let next = ((t * 2.2) as u64) % 2 == 0;
@@ -25,7 +28,7 @@ fn poll(s: &mut AppState, t: f64, tx: &mut Tx) -> bool {
     changed
 }
 
-fn on_key(s: &mut AppState, ev: &KeyEvent, _tx: &mut Tx) -> bool {
+fn on_key(s: &mut AppState, ev: &KeyEvent, tx: &mut Tx) -> bool {
     if s.session.is_none() {
         if matches!(ev.key, Key::Enter) {
             s.try_login();
@@ -35,7 +38,8 @@ fn on_key(s: &mut AppState, ev: &KeyEvent, _tx: &mut Tx) -> bool {
     }
 
     if s.diagram_fullscreen && matches!(ev.key, Key::Escape) {
-        s.diagram_fullscreen = false;
+        s.exit_fullscreen();
+        s.sync_window_fullscreen(tx, ui::topology_g6::is_window_fullscreen());
         return true;
     }
 

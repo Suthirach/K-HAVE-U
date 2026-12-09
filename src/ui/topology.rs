@@ -2,13 +2,13 @@ use crate::k8s::{EnvKind, Health, NodeRole, ServiceInfo};
 use crate::state::{AppState, ServiceTab, Tab};
 use crate::ui::icons::{self, mono_icon};
 use crate::ui::pill::{
-    PillSize, PillVariant, interactive, pill_btn, pill_icon_btn, pill_icon_only, segmented_group,
-    soft_badge,
+    PillSize, PillVariant, interactive, pill_btn, pill_icon_btn, pill_icon_btn_tx,
+    pill_icon_only, segmented_group, soft_badge,
 };
-use crate::ui::topology_g6::{G6Command, TopologyViewMode};
+use crate::ui::topology_g6::{G6Command, TopologyViewMode, is_window_fullscreen};
 use crate::ui::{alert_blink_color, health_color, theme};
 use rune::{
-    Color, Cursor, Drag, El, LineCap, Path, Phase, ScrollSpec, Shadow, Shape, TextStyle,
+    Color, Cursor, Drag, El, LineCap, Path, Phase, ScrollSpec, Shadow, Shape, TextStyle, Tx,
     WheelEvent, col, el, row, text,
 };
 use rune::tok::motion;
@@ -134,12 +134,15 @@ fn zoom_toolbar(pct: String) -> El {
                 s.diagram_pan_y = 20.0;
             },
         ))
-        .child(pill_icon_btn(
+        .child(pill_icon_btn_tx(
             &icons::FULLSCREEN,
             "เต็มจอ",
             PillVariant::Primary,
             PillSize::Sm,
-            |s: &mut AppState| s.diagram_fullscreen = true,
+            |s: &mut AppState, tx: &mut Tx| {
+                s.enter_fullscreen();
+                s.sync_window_fullscreen(tx, is_window_fullscreen());
+            },
         ))
 }
 
@@ -187,12 +190,15 @@ fn floating_zoom_bar(pct: String, k: &Kit) -> El {
                 s.diagram_pan_y = 20.0;
             },
         ))
-        .child(pill_icon_btn(
+        .child(pill_icon_btn_tx(
             &icons::CLOSE,
             "ออกจากเต็มจอ (Esc)",
             PillVariant::Danger,
             PillSize::Sm,
-            |s: &mut AppState| s.diagram_fullscreen = false,
+            |s: &mut AppState, tx: &mut Tx| {
+                s.exit_fullscreen();
+                s.sync_window_fullscreen(tx, is_window_fullscreen());
+            },
         ));
 
     row()
@@ -818,12 +824,15 @@ fn g6_zoom_toolbar() -> El {
             PillSize::Sm,
             |s: &mut AppState| s.send_g6_cmd(G6Command::FitView),
         ))
-        .child(pill_icon_btn(
+        .child(pill_icon_btn_tx(
             &icons::FULLSCREEN,
             "เต็มจอ",
             PillVariant::Primary,
             PillSize::Sm,
-            |s: &mut AppState| s.diagram_fullscreen = true,
+            |s: &mut AppState, tx: &mut Tx| {
+                s.enter_fullscreen();
+                s.sync_window_fullscreen(tx, is_window_fullscreen());
+            },
         ))
 }
 
@@ -972,12 +981,15 @@ fn floating_g6_fullscreen_bar(k: &Kit) -> El {
             PillSize::Sm,
             |s: &mut AppState| s.topology_mode = TopologyViewMode::Classic,
         ))
-        .child(pill_icon_btn(
+        .child(pill_icon_btn_tx(
             &icons::CLOSE,
             "ออกจากเต็มจอ (Esc)",
             PillVariant::Danger,
             PillSize::Sm,
-            |s: &mut AppState| s.diagram_fullscreen = false,
+            |s: &mut AppState, tx: &mut Tx| {
+                s.exit_fullscreen();
+                s.sync_window_fullscreen(tx, is_window_fullscreen());
+            },
         ));
 
     row()
@@ -1037,6 +1049,8 @@ pub fn view(s: &AppState, k: &Kit) -> El {
             col()
                 .gap(3.0)
                 .grow(1.0)
+                .shrink()
+                .min_w(0.0)
                 .child(
                     row()
                         .gap(8.0)
@@ -1240,6 +1254,7 @@ fn detail_drawer(s: &AppState, svc: &ServiceInfo, k: &Kit) -> El {
                     PillSize::Sm,
                     |s: &mut AppState| {
                         s.tab = Tab::K9sCli;
+                        s.sync_active_tab();
                         if !s.k9s_pty.is_running() {
                             s.start_k9s();
                         }

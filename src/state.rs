@@ -99,6 +99,7 @@ pub struct AppState {
     pub diagram_drag_start_x: f32,
     pub diagram_drag_start_y: f32,
     pub diagram_fullscreen: bool,
+    pub pending_window_fullscreen: Option<bool>,
     pub topology_mode: TopologyViewMode,
     pub g6_viewport_rect: Live<[f32; 4]>,
     pub g6_window_visible: bool,
@@ -194,6 +195,7 @@ impl AppState {
             diagram_drag_start_x: 24.0,
             diagram_drag_start_y: 20.0,
             diagram_fullscreen: false,
+            pending_window_fullscreen: None,
             topology_mode: TopologyViewMode::G6,
             g6_viewport_rect: Live::new([0.0; 4]),
             g6_window_visible: true,
@@ -264,7 +266,9 @@ impl AppState {
         self.k9s_screen = K9sScreen::default();
         self.session = None;
         self.banner = None;
-        self.diagram_fullscreen = false;
+        if self.diagram_fullscreen {
+            self.exit_fullscreen();
+        }
         self.page = Page::Overview;
     }
 
@@ -849,14 +853,18 @@ impl AppState {
                     self.selected_service = Some(name);
                 }
                 TopologyWebEvent::DrillService { name } => {
-                    self.diagram_fullscreen = false;
+                    if self.diagram_fullscreen {
+                        self.exit_fullscreen();
+                    }
                     self.drill_into_service(name, ServiceTab::Info);
                 }
                 TopologyWebEvent::ClearSelection => {
                     self.selected_service = None;
                 }
                 TopologyWebEvent::ExitFullscreen => {
-                    self.diagram_fullscreen = false;
+                    if self.diagram_fullscreen {
+                        self.exit_fullscreen();
+                    }
                 }
                 TopologyWebEvent::LoadError { message } => {
                     self.g6_error = Some(message);
@@ -864,6 +872,28 @@ impl AppState {
             }
         }
         changed
+    }
+
+    pub fn enter_fullscreen(&mut self) {
+        self.diagram_fullscreen = true;
+        self.pending_window_fullscreen = Some(true);
+    }
+
+    pub fn exit_fullscreen(&mut self) {
+        self.diagram_fullscreen = false;
+        self.pending_window_fullscreen = Some(false);
+    }
+
+    pub fn sync_window_fullscreen(&mut self, tx: &mut rune::Tx, current_window_fs: Option<bool>) -> bool {
+        let Some(want_fs) = self.pending_window_fullscreen.take() else {
+            return false;
+        };
+        if let Some(is_fs) = current_window_fs {
+            if want_fs != is_fs {
+                tx.toggle_full_screen();
+            }
+        }
+        true
     }
 }
 
@@ -948,5 +978,49 @@ fn save_namespaces(stg: &[String], prod: &[String]) {
     };
     if let Ok(json) = serde_json::to_string_pretty(&data) {
         let _ = std::fs::write("k9s-ui-namespaces.json", json);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn fullscreen_enter_exit_and_ipc_events_sync_state() {
+        let mut s = AppState::init();
+        assert!(!s.diagram_fullscreen);
+        assert_eq!(s.pending_window_fullscreen, None);
+
+        // ExitFullscreen IPC when not in diagram fullscreen must not queue a window fullscreen change.
+        s.g6_tx.send(TopologyWebEvent::ExitFullscreen).unwrap();
+        assert!(s.drain_events());
+        assert!(!s.diagram_fullscreen);
+        assert_eq!(s.pending_window_fullscreen, None);
+
+        // Entering fullscreen sets both diagram_fullscreen and pending_window_fullscreen.
+        s.enter_fullscreen();
+        assert!(s.diagram_fullscreen);
+        assert_eq!(s.pending_window_fullscreen, Some(true));
+        s.pending_window_fullscreen = None;
+
+        // ExitFullscreen IPC while in diagram fullscreen exits cleanly.
+        s.g6_tx.send(TopologyWebEvent::ExitFullscreen).unwrap();
+        assert!(s.drain_events());
+        assert!(!s.diagram_fullscreen);
+        assert_eq!(s.pending_window_fullscreen, Some(false));
+        s.pending_window_fullscreen = None;
+
+        // DrillService while in diagram fullscreen also exits fullscreen cleanly.
+        s.enter_fullscreen();
+        s.pending_window_fullscreen = None;
+        s.g6_tx
+            .send(TopologyWebEvent::DrillService {
+                name: "staging-pg-srv".into(),
+            })
+            .unwrap();
+        assert!(s.drain_events());
+        assert!(!s.diagram_fullscreen);
+        assert_eq!(s.pending_window_fullscreen, Some(false));
+        assert_eq!(s.page, Page::ServiceDetail);
     }
 }

@@ -122,6 +122,7 @@ pub fn view(s: &AppState, k: &Kit) -> El {
                     |s: &mut AppState| {
                         s.page = Page::Namespace;
                         s.tab = Tab::K9sCli;
+                        s.sync_active_tab();
                         if !s.k9s_pty.is_running() {
                             s.start_k9s();
                         }

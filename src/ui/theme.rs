@@ -63,7 +63,6 @@ pub fn accent_primary_fg() -> Color { hex("#11100e") }
 
 /// Warm ambient radial glow colors.
 pub fn glow_warm() -> Color { rgba(217, 179, 130, 0.14) }
-pub fn glow_slate() -> Color { rgba(148, 163, 184, 0.11) }
 
 /// Warm stone typography hierarchy.
 pub fn text_strong() -> Color { hex("#fafaf9") }
@@ -94,17 +93,15 @@ pub fn err_card_bg() -> Color { hex("#251414") }
 /// Environment badge colors (`STG` neutral glass, `PROD` warm amber-orange tint).
 pub fn stg_bg() -> Color { Color::WHITE.alpha(0.08) }
 pub fn stg_fg() -> Color { hex("#d6d3d1") }
-pub fn stg_dot() -> Color { hex("#d6d3d1") }
 
 pub fn prod_bg() -> Color { rgba(251, 146, 60, 0.16) }
 pub fn prod_fg() -> Color { hex("#fdba74") }
-pub fn prod_dot() -> Color { hex("#fb923c") }
 
 /// Warm sand/gold accent for highlights and ingress/domain links.
 pub fn warm_accent() -> Color { hex("#e5c59c") }
 
 // ============================================================================
-// Typography helpers (Inter variable + tight heading tracking -0.02em)
+// Typography helpers (Plus Jakarta Sans variable + tight heading tracking -0.02em)
 // ============================================================================
 
 pub fn heading_xl() -> TextStyle {
@@ -141,7 +138,7 @@ pub fn badge_xs() -> TextStyle {
 
 /// Returns a cached Warm Dark Glass Minimal [`Kit`] built on top of `rune_theme_opencode`
 /// so all `rune_kit` components (`TextInput`, `Badge`, `Divider`, etc.) inherit the
-/// obsidian palette, generous radii, and Inter variable typography cleanly.
+/// obsidian palette, generous radii, and Plus Jakarta Sans variable typography cleanly.
 pub fn warm_dark_kit() -> &'static Kit {
     static KITS: [OnceLock<Kit>; 2] = [const { OnceLock::new() }; 2];
     let srgb = rune::theme::blends_srgb();
